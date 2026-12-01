@@ -475,7 +475,8 @@ test('four players: the farthest from the basket throws next, and everybody gets
   // spread them out: after any throw, whoever is now farthest from the basket is up next
   const along = [0.9, 0.35, 0.6, 0.15]; // how far each is up the hole
   order.forEach((uid, i) => { m.round.rounds[uid].lie = { x: hole.tee.x + (hole.basket.x - hole.tee.x) * along[i], y: hole.tee.y + (hole.basket.y - hole.tee.y) * along[i] }; });
-  const dist = (g, uid) => gp.G.distance(g.round.rounds[uid].lie, hole.basket);
+  // measure to the pin this match plays today (its seed can move the pin a few feet from the hole as built), as the server does
+  const dist = (g, uid) => gp.G.distance(g.round.rounds[uid].lie, gp.holeFor(g, g.round.holeId).basket);
   for (let k = 0; k < 3; k++) {
     const g = store.get(made.id);
     // chooseTurn is exercised by a real move: set the one farthest out as the mover, then check who is up after it
@@ -485,8 +486,9 @@ test('four players: the farthest from the basket throws next, and everybody gets
     store.move(users[farthest], made.id, mv.kind, mv.body, gp);
     const after = store.get(made.id);
     const live = Object.keys(after.round.rounds).filter((u) => !after.round.rounds[u].done);
-    const expect = [...live].sort((a, b) => dist(after, b) - dist(after, a))[0];
-    assert.strictEqual(after.round.turn, expect, `throw ${k + 1}: the farthest one is up`);
+    // players within half a foot of each other count as level (the server then goes by who has waited longest)
+    const far = Math.max(...live.map((u) => dist(after, u)));
+    assert.ok(far - dist(after, after.round.turn) <= 0.5, `throw ${k + 1}: the farthest one is up`);
   }
 
   // and a full hole with four real players plays out, every player with a card entry
