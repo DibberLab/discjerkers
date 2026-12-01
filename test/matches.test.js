@@ -485,8 +485,10 @@ test('four players: the farthest from the basket throws next, and everybody gets
     store.move(users[farthest], made.id, mv.kind, mv.body, gp);
     const after = store.get(made.id);
     const live = Object.keys(after.round.rounds).filter((u) => !after.round.rounds[u].done);
-    const expect = [...live].sort((a, b) => dist(after, b) - dist(after, a))[0];
-    assert.strictEqual(after.round.turn, expect, `throw ${k + 1}: the farthest one is up`);
+    // the rule (see chooseTurn in server/lib/matches.js): whoever is up is at the far end, within half a unit. Scatter is random,
+    // so two can end up that close; then the tie goes to whoever has waited longest, not strictly to the farthest.
+    const far = Math.max(...live.map((u) => dist(after, u)));
+    assert.ok(far - dist(after, after.round.turn) <= 0.5, `throw ${k + 1}: one of the farthest is up`);
   }
 
   // and a full hole with four real players plays out, every player with a card entry
